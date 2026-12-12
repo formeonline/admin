@@ -1693,7 +1693,7 @@ function vAdmin(){
   const utama=["orders","inv","fin","products"];
   const mbtn=([k,l,ic])=>`<button type="button" class="${k===adm.tab?"on":""}" data-a="tab" data-i="${k}" ${k===adm.tab?'aria-current="page"':""}><i class="fa-solid fa-${ic}"></i><em>${l}</em>${k==="orders"&&baru?`<u>${baru}</u>`:""}</button>`;
   return `<div class="dash">
-  <div class="dhead"><div><b>Dashboard Admin</b><small>${esc(user.email)}</small></div><a class="chip" href="/" target="_blank" rel="noopener"><i class="fa-solid fa-store"></i> Lihat toko</a>${keluar}</div>
+  <div class="dhead"><div><b>Dashboard Admin</b><small>${esc(user.email)}</small></div>${keluar}</div>
   <div class="dmenu" id="dmenu" popover role="navigation" aria-label="Menu admin">${groups.map(([g,ms])=>`<div class="dgrp"><span>${g}</span><div>${ms.map(mbtn).join("")}</div></div>`).join("")}</div>
   <div class="qact">
     <button type="button" data-a="qadd" data-i="products"><i class="fa-solid fa-plus"></i> Tambah produk</button>
