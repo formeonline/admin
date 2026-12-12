@@ -1782,10 +1782,10 @@ function adminList(){
   const cari=(adm.lq||"").toLowerCase();
   if(t==="products"){
     const l=L(t).filter(x=>String(x.name||"").toLowerCase().includes(cari)),b=(a,id,ic,lb,c="")=>`<button class="${c}" data-a="${a}" data-i="${id}"><i class="fa-solid fa-${ic}"></i>${lb}</button>`;
-    el.innerHTML=l.length?`<div class="pgrid">${l.map(x=>{const n=+x.stock,tr=tracked(x);return `<div class="pc">
+    el.innerHTML=`<div class="chips" style="margin:0 0 10px"><button class="chip on" data-a="bcm"><i class="fa-solid fa-print"></i> Cetak barcode (4 label / 80 mm)</button></div>`+(l.length?`<div class="pgrid">${l.map(x=>{const n=+x.stock,tr=tracked(x);return `<div class="pc">
       <span class="img" data-im="${esc(x.img||"")}"><i class="fa-solid fa-shirt"></i></span>
       <div class="pi"><b>${esc(x.name)}</b><strong>${rp(x.price)}</strong><span class="stk ${!tr?"na":n<=0?"out":n<=5?"low":"ok"}">${!tr?"Stok belum diisi":n<=0?"Habis":"Stok "+n}</span></div>
-      <div class="pa">${b("edit",x.id,"pen","Ubah")}${b("qr",x.id,"barcode","Kode")}${b("del",x.id,"trash","Hapus","hps")}</div></div>`}).join("")}</div>`:`<div class="empty"><i class="fa-solid fa-inbox"></i><p>Belum ada produk.</p></div>`;
+      <div class="pa">${b("edit",x.id,"pen","Ubah")}${b("qr",x.id,"barcode","Kode")}${b("del",x.id,"trash","Hapus","hps")}</div></div>`}).join("")}</div>`:`<div class="empty"><i class="fa-solid fa-inbox"></i><p>Belum ada produk.</p></div>`);
     hydrate();return;
   }
   el.innerHTML=L(t).filter(x=>String(x.name||x.title||x.code||"").toLowerCase().includes(cari)).map(x=>`<div class="it"><span><b>${esc(x.name||x.title)}</b><br><small style="color:var(--mut)">${t==="products"?prodSub(x):t==="bundles"?rp(x.price):t==="discounts"?(x.type?`${esc((D.products[x.target]||{}).name||"Semua produk")} · beli ≥${x.min||1} pcs → ${x.type==="rp"?rp(x.val):(+x.val||0)+"%"}`:(+x.percent||0)+"% (diskon kategori lama)"):t==="promos"?esc(x.code):""}</small></span><span>${t==="products"?`<button class="abtn" data-a="qr" data-i="${x.id}"><i class="fa-solid fa-barcode"></i> Barcode</button>`:""}<button class="abtn" data-a="edit" data-i="${x.id}"><i class="fa-solid fa-pen"></i> Ubah</button><button class="abtn" data-a="del" data-i="${x.id}"><i class="fa-solid fa-trash"></i> Hapus</button></span></div>`).join("")||`<div class="empty"><i class="fa-solid fa-inbox"></i><p>Belum ada data.</p></div>`;
@@ -1866,6 +1866,76 @@ async function cetakBarcode(id,n){
       await pOut(bit.subarray(y*bpr,(y+h)*bpr))}
     await pOut(new Uint8Array([27,100,2,29,86,66,0]));   /* feed + potong */
   }
+}
+/* ---- cetak barcode 4 label sebaris (80 mm = 4 x 20 mm = 4 x 144 titik) ---- */
+let bcSel=[],bcQ="";
+const BC_CW=144,BC_P=6;
+function bcWrap(g,t,max,baris){
+  const out=[];let cur="";
+  const dorong=()=>{if(cur.trim())out.push(cur.trim());cur=""};
+  for(const w of t.split(/\s+/)){
+    if(out.length>=baris)break;
+    const coba=cur?cur+" "+w:w;
+    if(g.measureText(coba).width<=max){cur=coba;continue}
+    if(cur){dorong();if(out.length>=baris)break}
+    if(g.measureText(w).width<=max){cur=w;continue}
+    for(const ch of w){if(g.measureText(cur+ch).width>max){dorong();if(out.length>=baris)break}cur+=ch}
+  }
+  if(out.length<baris)dorong();
+  return out.slice(0,baris);
+}
+function bcRow(ids){
+  const bars=ids.map(id=>{const b=document.createElement("canvas");
+    JsBarcode(b,kode(id),{format:"CODE128",width:2,height:64,margin:0,displayValue:true,fontSize:16,textMargin:2});return b});
+  const TH=76,len=Math.max(...bars.map(b=>b.width)),c=document.createElement("canvas"),g=c.getContext("2d");
+  c.width=BC_CW*4;c.height=TH+len+16;
+  g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
+  ids.forEach((id,k)=>{
+    const p=D.products[id]||{},cx=k*BC_CW+BC_CW/2,b=bars[k];
+    g.fillStyle="#000";g.textAlign="center";
+    g.font="bold 17px sans-serif";bcWrap(g,String(p.name||""),BC_CW-2*BC_P,2).forEach((t,i)=>g.fillText(t,cx,20+i*19));
+    g.font="bold 19px sans-serif";g.fillText(rp(p.price),cx,TH-12,BC_CW-2*BC_P);
+    g.save();g.translate(cx+b.height/2,TH);g.rotate(Math.PI/2);g.drawImage(b,0,0);g.restore();  /* barcode tegak */
+  });
+  return c;
+}
+function bcRefresh(){
+  const q=bcQ.toLowerCase(),l=$("#bcl");if(!l)return;
+  l.innerHTML=L("products").filter(p=>String(p.name||"").toLowerCase().includes(q)).sort((a,b)=>String(a.name).localeCompare(String(b.name)))
+    .map(p=>`<button class="chip ${bcSel.includes(p.id)?"on":""}" data-a="bct" data-i="${p.id}" style="text-align:left;justify-content:flex-start">${bcSel.includes(p.id)?(bcSel.indexOf(p.id)+1)+". ":""}${esc(p.name)} <small>${esc(kode(p.id))}</small></button>`).join("")||"<small>Produk tidak ditemukan</small>";
+  $("#bcc").textContent=bcSel.length;
+  const im=$("#bcp");
+  if(bcSel.length&&typeof JsBarcode==="function"){im.src=bcRow(bcSel).toDataURL("image/png");im.style.display="block"}else im.style.display="none";
+}
+function bcModal(){
+  bcSel=bcSel.filter(id=>D.products[id]);
+  $("#md").classList.add("open");
+  $("#mb").innerHTML=`<b>Cetak barcode · 4 label per baris (80 mm)</b>
+    <input id="bcq" placeholder="Cari produk" value="${esc(bcQ)}" style="width:100%;margin:8px 0;padding:9px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:inherit">
+    <div id="bcl" style="max-height:190px;overflow:auto;display:grid;gap:6px;margin:0 0 8px"></div>
+    <p class="dhelp" style="margin:4px 0">Dipilih <b id="bcc">0</b>/4 produk (urutan = kiri ke kanan)</p>
+    <img id="bcp" alt="Pratinjau" style="width:100%;display:none;border:1px solid var(--bd);margin:6px 0;background:#fff">
+    <div style="display:flex;gap:8px;align-items:center;margin:8px 0"><label for="bcr" style="font-size:13px">Jumlah baris</label><input id="bcr" type="number" min="1" max="20" value="1" inputmode="numeric" style="width:72px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:inherit"><button class="btn fill" data-a="pbc4" style="flex:1"><i class="fa-solid fa-print"></i> Cetak</button></div>
+    <p class="dhelp" style="margin:4px 0">Printer: <b id="pst2">${esc(pNama)}</b></p>
+    <div class="chips"><button class="chip" data-a="pspp">Sambung SPP</button><button class="chip" data-a="pble">Sambung BLE</button></div>
+    <button class="chip" data-a="closem">Tutup</button>`;
+  $("#bcq").addEventListener("input",e=>{bcQ=e.target.value;bcRefresh()});
+  bcRefresh();
+}
+async function cetakBarcode4(ids,n){
+  if(!pOut)return toast("Sambungkan printer dulu");
+  if(!ids.length)return toast("Pilih produk dulu");
+  if(typeof JsBarcode!=="function")return toast("Pembuat barcode gagal dimuat, cek internet lalu muat ulang");
+  const c=bcRow(ids),W=c.width,H=c.height,bpr=W/8,px=c.getContext("2d").getImageData(0,0,W,H).data,bit=new Uint8Array(bpr*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;if(.299*px[i]+.587*px[i+1]+.114*px[i+2]<140)bit[y*bpr+(x>>3)]|=0x80>>(x&7)}
+  await pOut(new Uint8Array([27,64]));
+  for(let k=0;k<n;k++){
+    for(let y=0;y<H;y+=128){const h=Math.min(128,H-y);
+      await pOut(new Uint8Array([29,118,48,0,bpr&255,bpr>>8,h&255,h>>8]));
+      await pOut(bit.subarray(y*bpr,(y+h)*bpr))}
+    if(k<n-1)await pOut(new Uint8Array([27,100,1]));
+  }
+  await pOut(new Uint8Array([27,100,3,29,86,66,0]));
 }
 
 function ordList(el){
@@ -2389,6 +2459,9 @@ zoom(i){const x=D.testimonials[i];if(!x||!phOk(x.img))return;$("#md").classList.
 tab(i){adm.tab=i;adm.edit=null;adm.add=false;adm.lq="";paint();if(innerWidth<900){const m=$(".dmain");if(m)m.scrollIntoView({behavior:"smooth"})}},
 edit(i){adm.edit=i;adminForm();scrollTo(0,0)},
 pspp(){pAman(sambungSPP)},
+bcm(){bcModal()},
+bct(i){const k=bcSel.indexOf(i);if(k>=0)bcSel.splice(k,1);else if(bcSel.length>=4)return toast("Maksimal 4 produk");else bcSel.push(i);bcRefresh()},
+pbc4(){const n=Math.max(1,Math.min(20,Math.floor(+($("#bcr")||{}).value)||1));pAman(()=>cetakBarcode4([...bcSel],n))},
 pbc(i){const n=Math.max(1,Math.min(50,Math.floor(+($("#bcn")||{}).value)||1));pAman(()=>cetakBarcode(i,n))},
 pble(){pAman(sambungBLE)},
 ptes(){pAman(()=>cetak("TES CETAK 80 mm\n"+"0123456789".repeat(4)+"01234567\nKalau angka di atas satu baris penuh,\nlebar kertas sudah pas."))},
