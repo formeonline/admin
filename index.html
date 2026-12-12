@@ -1799,10 +1799,10 @@ const INCAT=[["penjualan","Penjualan produk (offline)"],["lain","Pemasukan lain"
 const OUTCAT=[["Operasional umum","Operasional umum"],["Ongkir","Ongkir"],["Iklan / promosi","Iklan / promosi"],["Gaji","Gaji"],["Sewa","Sewa"],["Packing","Packing"],["Lainnya","Lainnya"]];
 const scard=(l,v,c="")=>`<div class="sc"><small>${l}</small><b class="${c}">${v}</b></div>`;
 
-/* ---- printer struk (ESC/POS, 58 mm) ---- */
+/* ---- printer struk (ESC/POS, thermal 80 mm, 48 kolom) ---- */
 let pOut=null,pNama="Belum tersambung";
 const BLE_SVC=["000018f0-0000-1000-8000-00805f9b34fb","0000ff00-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb","49535343-fe7d-4ae5-8fa9-9fafd205e455","e7810a71-73ae-499d-8c15-faa9aef0c3f2"];
-const pStat=t=>{pNama=t;const el=$("#pst");if(el)el.textContent=t};
+const pStat=t=>{pNama=t;for(const q of["#pst","#pst2"]){const el=$(q);if(el)el.textContent=t}};
 async function sambungSPP(){
   if(!navigator.serial)return toast("Browser ini belum mendukung Web Serial");
   const port=await navigator.serial.requestPort();
@@ -1826,8 +1826,47 @@ async function cetak(teks){
   await pOut(new Uint8Array([27,64,...new TextEncoder().encode(bersih),10,10,10]));
 }
 const pAman=f=>f().catch(e=>{if(e.name!=="NotFoundError")toast("Printer: "+e.message)});
-const struk=x=>["STRUK PESANAN","-".repeat(32),new Date(x.ts).toLocaleString("id-ID"),"Nama: "+(x.name||""),x.code?"Kode: "+x.code:"","-".repeat(32),
-  ...(x.items||[]).map(i=>i.name+"\n  "+rp(i.price)),"-".repeat(32),"TOTAL: "+rp(x.total),"","Terima kasih"].filter((v,i)=>v!==""||i>5).join("\n");
+const KOL=48;
+const bs=t=>String(t==null?"":t).replace(/\u00a0/g," ").replace(/[^\x20-\x7e]/g,"");
+const baris=(kiri,kanan="")=>{kiri=bs(kiri);kanan=bs(kanan);const sisa=Math.max(8,KOL-kanan.length-1),ls=[];let t=kiri;
+  while(t.length>sisa){ls.push(t.slice(0,sisa));t=t.slice(sisa)}
+  ls.push(kanan?t.padEnd(KOL-kanan.length)+kanan:t);return ls.join("\n")};
+const tengah=t=>{t=bs(t);return " ".repeat(Math.max(0,Math.floor((KOL-t.length)/2)))+t};
+async function cetakStruk(x){
+  if(!pOut)return toast("Sambungkan printer dulu");
+  const en=t=>[...new TextEncoder().encode(t)],gr="-".repeat(KOL);
+  const b=[27,64,                                   /* reset */
+    27,97,1,27,69,1,...en("FOR ME ONLINE\n"),27,69,0, /* tengah + tebal */
+    ...en("STRUK PESANAN\n"),27,97,0,                 /* rata kiri */
+    ...en(gr+"\n"+baris("Tanggal",new Date(x.ts).toLocaleString("id-ID"))+"\n"+baris("Nama",x.name||"")+"\n"+(x.code?baris("Kode",x.code)+"\n":"")+gr+"\n"),
+    ...en((x.items||[]).map(i=>baris(i.name,rp(i.price))).join("\n")+"\n"+gr+"\n"),
+    27,69,1,...en(baris("TOTAL",rp(x.total))+"\n"),27,69,0,
+    ...en(gr+"\n"+tengah("Terima kasih")+"\n\n\n\n"),
+    29,86,66,0];                                      /* potong kertas */
+  await pOut(new Uint8Array(b));
+}
+async function cetakBarcode(id,n){
+  if(!pOut)return toast("Sambungkan printer dulu");
+  const x=D.products[id];if(!x)return;
+  if(typeof JsBarcode!=="function")return toast("Pembuat barcode gagal dimuat, cek internet lalu muat ulang");
+  const W=576,val=kode(id),bar=document.createElement("canvas");   /* 576 titik = 80 mm */
+  for(let w=4;w>=1;w--){JsBarcode(bar,val,{format:"CODE128",width:w,height:110,margin:0,displayValue:true,fontSize:26});if(bar.width<=W-16)break}
+  const c=document.createElement("canvas"),g=c.getContext("2d");
+  c.width=W;c.height=bar.height+96;
+  g.fillStyle="#fff";g.fillRect(0,0,W,c.height);g.fillStyle="#000";g.textAlign="center";
+  g.font="bold 26px sans-serif";g.fillText(String(x.name||""),W/2,30,W-20);
+  g.font="bold 28px sans-serif";g.fillText(rp(x.price),W/2,64,W-20);
+  g.drawImage(bar,Math.round((W-bar.width)/2),78);
+  const px=g.getImageData(0,0,W,c.height).data,bpr=W/8,H=c.height,bit=new Uint8Array(bpr*H);
+  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=(y*W+xx)*4;if(.299*px[i]+.587*px[i+1]+.114*px[i+2]<140)bit[y*bpr+(xx>>3)]|=0x80>>(xx&7)}
+  for(let k=0;k<n;k++){
+    await pOut(new Uint8Array([27,64]));
+    for(let y=0;y<H;y+=128){const h=Math.min(128,H-y);   /* kirim per 128 baris */
+      await pOut(new Uint8Array([29,118,48,0,bpr&255,bpr>>8,h&255,h>>8]));
+      await pOut(bit.subarray(y*bpr,(y+h)*bpr))}
+    await pOut(new Uint8Array([27,100,2,29,86,66,0]));   /* feed + potong */
+  }
+}
 
 function ordList(el){
   const f=adm.of||"all",all=L("orders").sort((a,b)=>b.ts-a.ts);
@@ -2185,6 +2224,9 @@ qr(id){
   $("#md").classList.add("open");
   $("#mb").innerHTML=`<img src="${png}" alt="Barcode ${esc(kode(id))}" style="display:block;width:100%">
     <a class="btn fill" href="${png}" download="barcode_${kode(id)}.png" style="width:100%"><i class="fa-solid fa-download"></i> Unduh PNG</a>
+    <div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px"><label for="bcn" style="font-size:13px">Jumlah label</label><input id="bcn" type="number" min="1" max="50" value="1" inputmode="numeric" style="width:72px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:inherit"><button class="btn fill" data-a="pbc" data-i="${id}" style="flex:1"><i class="fa-solid fa-print"></i> Cetak (80 mm)</button></div>
+    <p class="dhelp" style="margin:4px 0">Printer: <b id="pst2">${esc(pNama)}</b></p>
+    <div class="chips"><button class="chip" data-a="pspp">Sambung SPP</button><button class="chip" data-a="pble">Sambung BLE</button></div>
     <button class="chip" data-a="closem">Tutup</button>`;
 },
 go(i){const pg=(location.hash.slice(1)||"home").split("/")[0];if(["ready","p","admin"].includes(pg)){pendingGo=i;location.hash="#home"}else scrollToId(i)},
@@ -2347,9 +2389,10 @@ zoom(i){const x=D.testimonials[i];if(!x||!phOk(x.img))return;$("#md").classList.
 tab(i){adm.tab=i;adm.edit=null;adm.add=false;adm.lq="";paint();if(innerWidth<900){const m=$(".dmain");if(m)m.scrollIntoView({behavior:"smooth"})}},
 edit(i){adm.edit=i;adminForm();scrollTo(0,0)},
 pspp(){pAman(sambungSPP)},
+pbc(i){const n=Math.max(1,Math.min(50,Math.floor(+($("#bcn")||{}).value)||1));pAman(()=>cetakBarcode(i,n))},
 pble(){pAman(sambungBLE)},
-ptes(){pAman(()=>cetak("TES CETAK\nPrinter siap dipakai."))},
-pstruk(i){const x=D.orders[i];if(x)pAman(()=>cetak(struk(x)))},
+ptes(){pAman(()=>cetak("TES CETAK 80 mm\n"+"0123456789".repeat(4)+"01234567\nKalau angka di atas satu baris penuh,\nlebar kertas sudah pas."))},
+pstruk(i){const x=D.orders[i];if(x)pAman(()=>cetakStruk(x))},
 cancel(){adm.edit=null;adm.add=false;adminForm()},
 qadd(i){adm.tab=i;adm.edit=null;adm.add=true;adm.lq="";paint();const m=$(".dmain");if(m)m.scrollIntoView({behavior:"smooth"})},
 tw(){
