@@ -1362,7 +1362,7 @@ header nav,header .ib,header .chat-adm,#lokasi,#cta,.ft,.drawer{display:none!imp
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile,signInAnonymously} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import {getFirestore,collection,doc,onSnapshot,setDoc,addDoc,deleteDoc,updateDoc,getDoc,writeBatch,increment} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import {getFirestore,collection,doc,onSnapshot,setDoc,addDoc,deleteDoc,updateDoc,getDoc,writeBatch,increment,FieldPath} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const app=initializeApp({apiKey:"AIzaSyCBZj2f6w9-f6NX3nn5EieCsbsqjssELk4",authDomain:"fm-for-me.firebaseapp.com",databaseURL:"https://fm-for-me-default-rtdb.firebaseio.com",projectId:"fm-for-me",storageBucket:"fm-for-me.firebasestorage.app",messagingSenderId:"60625178381",appId:"1:60625178381:web:a1eee49da392c07084aa44"});
 const auth=getAuth(app),db=getFirestore(app);
@@ -1417,10 +1417,10 @@ function beep(){try{const c=new AudioContext(),o=c.createOscillator();o.connect(
 /* ---- Skema form admin ---- */
 const S={
 categories:{t:"Kategori",f:[["name","Nama","text"],["icon","Ikon FA (mis. fa-shirt)","text"]]},
-products:{t:"Produk",f:[["name","Nama","text"],["cat","Kategori","sel:categories"],["price","Harga jual satuan","number"],["cost","Harga modal / HPP per pcs (rahasia, hanya admin)","cost"],["stock","Stok (pcs) — kosongkan bila tidak dilacak","numopt"],["sizes","Ukuran (pisah koma)","text"],["img","Foto utama (pilih file atau tempel URL)","text"],["video","Video produk (upload file ≤20 MB, atau tempel link YouTube / mp4)","video"],["variants","Varian warna — nama + foto per warna","variants"],["single","Boleh beli satuan","chk"],["minq","Minimal beli satuan (pcs) — kosongkan bila bebas","numopt"],["tiers","Bundel grosir — jumlah pcs & harga per paket","tiers"],["desc","Deskripsi","area"],["promo","Diskon khusus produk ini","promo"],["private","Private — sembunyikan dari pelanggan (hanya terlihat admin)","chk0"]]},
+products:{t:"Produk",f:[["name","Nama","text"],["cat","Kategori","sel:categories"],["price","Harga jual satuan","number"],["cost","Harga modal / HPP per pcs (rahasia, hanya admin)","cost"],["stock","Stok (pcs) — kosongkan bila tidak dilacak","numopt"],["sizes","Ukuran (pisah koma)","text"],["img","Foto utama (pilih file atau tempel URL)","text"],["video","Video produk (upload file ≤20 MB, atau tempel link YouTube / mp4)","video"],["variants","Varian warna — nama + foto per warna","variants"],["imgall","Foto All Colour (semua warna dalam satu gambar)","text"],["single","Boleh beli satuan","chk"],["minq","Minimal beli satuan (pcs) — kosongkan bila bebas","numopt"],["tiers","Bundel grosir — jumlah pcs & harga per paket","tiers"],["desc","Deskripsi","area"],["promo","Diskon khusus produk ini","promo"],["private","Private — sembunyikan dari pelanggan (hanya terlihat admin)","chk0"]]},
 discounts:{t:"Diskon",f:[["name","Nama diskon (mis. Grosir 200 pcs)","text"],["target","Produk yang diberi diskon","sel:products+all"],["min","Beli minimal (pcs) — isi 1 untuk diskon langsung","number"],["type","Jenis diskon","dtype"],["val","Nilai (persen, atau rupiah bila Potongan Rp)","number"],["on","Aktif","chk"]]},
 promos:{t:"Promo",f:[["title","Judul","text"],["text","Isi","text"],["code","Kode promo","text"],["percent","Potongan %","number"]]},
-bundles:{t:"Bundle",f:[["name","Nama","text"],["items","Produk (tahan Ctrl/Cmd)","multi:products"],["price","Harga bundle","number"],["img","Foto (pilih file atau tempel URL)","text"]]},
+bundles:{t:"Bundle",f:[["name","Nama","text"],["pick","Isi pcs, pembeli pilih sendiri (mis. 50). Kosongkan untuk bundel tetap","numopt"],["items","Produk yang masuk bundel / boleh dipilih (pilih sendiri: kosong = semua produk)","multi:products"],["price","Harga bundle","number"],["img","Foto (pilih file atau tempel URL)","text"]]},
 settings:{t:"Toko & Banner",f:[["h_script","Tulisan kecil di atas judul","text"],["h_title","Judul besar","text"],["h_tag","Tulisan di bawah judul","text"],["h_c1","Poin 1","text"],["hi1","Ikon poin 1 — upload gambar / URL (kosong = ikon bawaan)","text"],["h_c2","Poin 2","text"],["hi2","Ikon poin 2 — upload gambar / URL","text"],["h_c3","Poin 3","text"],["hi3","Ikon poin 3 — upload gambar / URL","text"],["w_title","Judul bagian keunggulan (Enter = baris baru)","area"],["why","Daftar keunggulan (tambah sebanyak yang diinginkan)","why"],["b_title","Judul bagian produk","text"],["best","Daftar produk (tambah sebanyak yang diinginkan)","best"],["shop","Nama toko","text"],["wa","WhatsApp (62...)","text"],["ig","Instagram (username)","text"],["tg","Telegram (username)","text"],["tt","TikTok (username tanpa @)","text"],["yt","YouTube (link atau @nama)","text"],["hero","Foto banner (URL atau upload) — otomatis di-tint pink","text"]]}
 };
 
@@ -1686,7 +1686,7 @@ function vAdmin(){
     <button class="chip" data-a="mode" data-i="up">Belum punya akun? Daftar</button></div>`;
   if(!isAdmin)return `<div class="empty"><i class="fa-solid fa-shield-halved"></i><p>${esc(user.email)} belum terdaftar sebagai admin.<br><small>UID: <b style="user-select:all">${user.uid}</b></small></p>${ownerExists?"":`<button class="btn fill" data-a="claim">Jadikan saya admin pertama</button>`} ${keluar}</div>`;
   const groups=[["Penjualan",[["orders","Pesanan","receipt"],["inv","Barang","boxes-stacked"],["fin","Keuangan","wallet"]]],
-    ["Katalog",[["products","Produk","shirt"],["categories","Kategori","tags"],["bundles","Bundle","gift"]]],
+    ["Katalog",[["products","Produk","shirt"],["categories","Kategori","tags"]]],
     ["Promosi",[["discounts","Diskon","percent"],["promos","Promo","bullhorn"],["testimonials","Testimoni","star"]]],
     ["Pengaturan",[["settings","Toko & Banner","store"],["admins","Admin","user-shield"]]]];
   const semua=groups.flatMap(g=>g[1]),aktif=semua.find(m=>m[0]===adm.tab)||["","",""],baru=L("orders").filter(o=>(o.status||"baru")==="baru").length;
@@ -1706,14 +1706,18 @@ function vAdmin(){
   </div>`;
 }
 
-const tierRow=(x={})=>`<div class="rw"><input data-f="name" placeholder="Nama paket (mis. Paket 1)" value="${esc(x.name||"")}"><input data-f="qty" type="number" min="1" inputmode="numeric" placeholder="Isi (pcs)" value="${esc(x.qty||"")}"><input data-f="price" type="number" min="0" inputmode="numeric" placeholder="Harga paket (Rp)" value="${esc(x.price||"")}"><button type="button" class="rx" data-a="rmrow" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button></div>`;
-const varRow=(x={})=>`<div class="rw vr"><input data-f="name" placeholder="Warna (mis. Pink)" value="${esc(x.name||"")}"><input data-f="img" placeholder="Foto warna (upload / URL)" value="${esc(x.img||"")}"><input type="file" accept="image/*" data-up="1"><button type="button" class="rx" data-a="rmrow" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button></div>`;
+document.addEventListener("input",e=>{const f=e.target.dataset&&e.target.dataset.f,r=f&&e.target.closest('[data-list="tiers"] .rw');if(!r)return;
+  const g=n=>r.querySelector(`[data-f="${n}"]`),q=+g("qty").value||0,per=g("per"),price=g("price");
+  if((f==="per"||f==="qty")&&per.value!=="")price.value=q?Math.round(+per.value*q):"";
+  else if(f==="price"||f==="qty"){const v=q&&price.value!==""?+price.value/q:NaN;per.value=Number.isInteger(v)?v:""}});
+const tierRow=(x={})=>`<div class="rw"><input data-f="name" placeholder="Nama paket (mis. Paket 1)" value="${esc(x.name||"")}"><input data-f="qty" type="number" min="1" inputmode="numeric" placeholder="Isi (pcs)" value="${esc(x.qty||"")}"><input data-f="price" type="number" min="0" inputmode="numeric" placeholder="Harga paket (Rp)" value="${esc(x.price||"")}"><input data-f="per" type="number" min="0" inputmode="numeric" placeholder="Harga 1 barang (Rp), total dihitung otomatis" value="${x.qty&&x.price&&Number.isInteger(x.price/x.qty)?x.price/x.qty:""}" style="grid-column:1/-1"><input data-f="min" type="number" min="1" inputmode="numeric" placeholder="Minimal pcs untuk Campur produk (mis. 40), kosong = harus pas" value="${esc(x.min||"")}" style="grid-column:1/-1"><button type="button" class="rx" data-a="rmrow" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button><label style="grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:.8rem"><input type="checkbox" data-f="all" style="width:auto" ${x.all?"checked":""}> All Colour: warna dicampur otomatis, pembeli tidak memilih</label><label style="grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:.8rem"><input type="checkbox" data-f="lintas" style="width:auto" ${x.lintas?"checked":""}> Campur produk lain: pembeli bisa memilih dari produk lain</label><details style="grid-column:1/-1;font-size:.8rem;text-align:left"><summary style="cursor:pointer">Pilih produk yang boleh dicampur (hanya yang dicentang yang muncul)</summary>${[["pp","Produk",L("products"),x.prods]].map(([f,judul,list,sel])=>`<b style="display:block;margin-top:8px">${judul}</b>${list.map(o=>`<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" data-f="${f}" value="${esc(o.id)}" style="width:auto" ${(sel||[]).includes(o.id)?"checked":""}> ${esc(o.name)}</label>`).join("")}`).join("")}</details></div>`;
+const varRow=(x={})=>`<div class="rw vr"><input data-f="name" placeholder="Warna (mis. Pink)" value="${esc(x.name||"")}"><input data-f="img" placeholder="Foto warna (upload / URL)" value="${esc(x.img||"")}"><input type="file" accept="image/*" data-up="1"><button type="button" class="rx" data-a="rmrow" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button><input data-f="stock" type="number" min="0" inputmode="numeric" placeholder="Stok warna ini (pcs), kosong = tidak dilacak" value="${esc(x.stock??"")}" style="grid-column:1/-1"></div>`;
 const promoRow=(x={})=>`<div class="rw pr3"><label>Beli minimal (pcs)<input data-f="min" type="number" min="1" inputmode="numeric" placeholder="2000" value="${esc(x.min||"")}"></label><label>Jenis<select data-f="type"><option value="pct">Diskon %</option><option value="rp" ${x.type==="rp"?"selected":""}>Potongan Rp</option></select></label><label>Nilai<input data-f="val" type="number" min="1" inputmode="numeric" placeholder="20" value="${esc(x.val||"")}"></label><button type="button" class="rx" data-a="rmrow" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button></div>`;
 const whyRow=(x={})=>`<div class="rw wr"><input data-f="t" placeholder="Judul (mis. Ready Stock)" value="${esc(x.t||"")}"><input data-f="d" placeholder="Keterangan singkat" value="${esc(x.d||"")}"><input data-f="img" placeholder="Foto (upload / URL)" value="${esc(x.img||"")}"><input type="file" accept="image/*" data-up="1"><button type="button" class="rx" data-a="rmrow" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button></div>`;
 const bestRow=(x={})=>`<div class="rw br"><input data-f="t" placeholder="Nama produk" value="${esc(x.t||"")}"><input data-f="d" placeholder="Harga / keterangan (opsional)" value="${esc(x.d||"")}"><input data-f="tag" placeholder="Label (mis. Best Seller)" value="${esc(x.tag||"")}"><input data-f="img" placeholder="Foto (upload / URL)" value="${esc(x.img||"")}"><input type="file" accept="image/*" data-up="1"><button type="button" class="rx" data-a="rmrow" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button></div>`;
 const HDEF={b_title:"Produk Best Seller",h_script:"For You, From Us.",h_title:"For Me Online",h_tag:"Knitwear & Women’s Fashion Wholesale",h_c1:"Grosir Only",h_c2:"Ready Stock",h_c3:"Harga Grosir",w_title:"Kenapa Pilih For Me Online\nsebagai Supplier Bisnis Fashion Kamu?",w1_t:"Koleksi Lengkap",w1_d:"Beragam model pakaian wanita, terutama koleksi rajut.",w2_t:"Harga Grosir",w2_d:"Semakin banyak belanja, semakin hemat.",w3_t:"Ready Stock",w3_d:"Stok tersedia dan siap dipesan."};
 const GRUPS=[["Kontak toko",["shop","wa","ig","tg","tt","yt"]],["Banner atas",["hero","h_script","h_title","h_tag","h_c1","hi1","h_c2","hi2","h_c3","hi3"]],["Keunggulan toko",["w_title","why"]],["Produk best seller",["b_title","best"]]];
-const GRUP=[["Informasi produk",["name","cat","desc"]],["Harga dan stok",["price","cost","stock","minq","single"]],["Foto, video, dan varian",["img","video","sizes","variants"]],["Diskon dan promo",["promo"]],["Bundel grosir",["tiers"]],["Tampilan",["private"]]];
+const GRUP=[["Informasi produk",["name","cat","desc"]],["Harga dan stok",["price","cost","stock","minq","single"]],["Foto, video, dan varian",["img","video","sizes","variants","imgall"]],["Diskon dan promo",["promo"]],["Bundel grosir",["tiers"]],["Tampilan",["private"]]];
 const formFields=(t,v)=>{if(t==="settings"){const w={...HDEF};for(const k in v)if(v[k])w[k]=v[k];w.best=Array.isArray(v.best)?v.best:[{}];w.why=Array.isArray(v.why)?v.why:[1,2,3].map(n=>({t:v["w"+n+"_t"]||HDEF["w"+n+"_t"],d:v["w"+n+"_d"]||HDEF["w"+n+"_d"],img:v["wi"+n]||""}));v=w}const G=t==="products"?GRUP:t==="settings"?GRUPS:null;return !G?S[t].f.map(f=>fld(f,v[f[0]])).join(""):G.map(([j,ks])=>`<fieldset class="fsec"><legend>${j}</legend>${ks.map(k=>S[t].f.find(f=>f[0]===k)).filter(Boolean).map(f=>fld(f,v[f[0]])).join("")}</fieldset>`).join("")};
 function fld([k,l,t],v){
   if(t==="dtype")return `<label>${l}<select name="${k}"><option value="pct">Diskon persen (%)</option><option value="rp" ${v==="rp"?"selected":""}>Potongan rupiah (Rp)</option></select></label>`;
@@ -1736,7 +1740,7 @@ function fld([k,l,t],v){
     const vs=v||[];
     return `<label>${l}<select ${n} multiple size="4">${L(t.slice(6)).map(x=>`<option value="${x.id}" ${vs.includes(x.id)?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>`;
   }
-  const showUpload = k==="img" || k==="hero" || /^(hi|wi)\d$/.test(k);
+  const showUpload = k==="img" || k==="imgall" || k==="hero" || /^(hi|wi)\d$/.test(k);
   return `<label>${l}<input ${n} type="${t}" value="${esc(v)}">${showUpload?`<input type="file" accept="image/*" data-up="1">`:""}</label>`;
 }
 
@@ -1749,6 +1753,7 @@ function adminForm(){
   if(t!=="settings"&&!adm.edit&&!adm.add){el.innerHTML=`<button type="button" class="addbtn" data-a="qadd" data-i="${t}"><i class="fa-solid fa-plus"></i> Tambah ${S[t].t}</button><label class="srch"><input id="lq" class="q" placeholder="Cari ${S[t].t.toLowerCase()}..." value="${esc(adm.lq||"")}"></label>`;return}
   let v=t==="settings"?D.settings:(adm.edit?D[t][adm.edit]:{})||{};
   if(t==="products"&&adm.edit)v={...v,cost:(D.costs[adm.edit]||{}).cost};
+  if(t==="products"&&v.variants)v={...v,variants:v.variants.map(x=>({...x,stock:(v.vstock||{})[x.name]??""}))};
   el.innerHTML=`<form class="f" id="fm">
     <b>${adm.edit?"Edit":"Tambah"} ${S[t].t}</b>
     ${formFields(t,v)}
@@ -1887,15 +1892,18 @@ function bcWrap(g,t,max,baris){
 function bcRow(ids){
   const bars=ids.map(id=>{const b=document.createElement("canvas");
     JsBarcode(b,kode(id),{format:"CODE128",width:2,height:64,margin:0,displayValue:true,fontSize:16,textMargin:2});return b});
-  const TH=76,len=Math.max(...bars.map(b=>b.width)),c=document.createElement("canvas"),g=c.getContext("2d");
-  c.width=BC_CW*4;c.height=TH+len+16;
+  const len=Math.max(320,...bars.map(b=>b.width)),c=document.createElement("canvas"),g=c.getContext("2d");
+  c.width=BC_CW*4;c.height=len+16;
   g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
   ids.forEach((id,k)=>{
-    const p=D.products[id]||{},cx=k*BC_CW+BC_CW/2,b=bars[k];
+    const p=D.products[id]||{},b=bars[k];
+    g.save();g.translate((k+1)*BC_CW,8);g.rotate(Math.PI/2);  /* satu label diputar: nama memanjang di atas barcode */
     g.fillStyle="#000";g.textAlign="center";
-    g.font="bold 17px sans-serif";bcWrap(g,String(p.name||""),BC_CW-2*BC_P,2).forEach((t,i)=>g.fillText(t,cx,20+i*19));
-    g.font="bold 19px sans-serif";g.fillText(rp(p.price),cx,TH-12,BC_CW-2*BC_P);
-    g.save();g.translate(cx+b.height/2,TH);g.rotate(Math.PI/2);g.drawImage(b,0,0);g.restore();  /* barcode tegak */
+    g.font="bold 17px sans-serif";const nm=bcWrap(g,String(p.name||""),len-2*BC_P,2);
+    nm.forEach((t,i)=>g.fillText(t,len/2,(nm.length>1?18:30)+i*18));
+    g.font="bold 19px sans-serif";g.fillText(rp(p.price),len/2,56);
+    g.drawImage(b,(len-b.width)/2,BC_CW-b.height-2);
+    g.restore();
   });
   return c;
 }
@@ -2379,11 +2387,13 @@ async shareC(){
 },
 async cfm(id){
   const o=D.orders[id];if(!o||o.confirmed)return;
-  const need={},moves={};let cogs=0,legacy=true;
+  const need={},moves={},needW={},movesW={};let cogs=0,legacy=true;
   const items=(o.items||[]).map(it=>{
     let c=0;
-    if(it.pid){legacy=false;const p=D.products[it.pid],n=Math.max(1,+it.upc||1)*Math.max(1,+it.q||1);if(p){need[it.pid]=(need[it.pid]||0)+n;c=pcost(it.pid)*n}}
+    if((it.picks||[]).length){legacy=false;it.picks.forEach(x=>{if(!D.products[x.pid])return;need[x.pid]=(need[x.pid]||0)+x.n;c+=pcost(x.pid)*x.n;if(x.w){const m=needW[x.pid]=needW[x.pid]||{};m[x.w]=(m[x.w]||0)+x.n}})}
+    else if(it.pid){legacy=false;const p=D.products[it.pid],n=Math.max(1,+it.upc||1)*Math.max(1,+it.q||1);if(p){need[it.pid]=(need[it.pid]||0)+n;c=pcost(it.pid)*n}}
     else if((it.bits||[]).length){legacy=false;it.bits.forEach(bp=>{const p=D.products[bp];if(p){need[bp]=(need[bp]||0)+(it.q||1);c+=pcost(bp)*(it.q||1)}})}
+    for(const [w,n] of Object.entries(it.colors||{})){const m=needW[it.pid]=needW[it.pid]||{};m[w]=(m[w]||0)+n}
     cogs+=c;return {...it,cogs:c};
   });
   const short=Object.entries(need).filter(([pid,n])=>tracked(D.products[pid])&&+D.products[pid].stock<n).map(([pid])=>D.products[pid].name);
@@ -2392,11 +2402,14 @@ async cfm(id){
   if(short.length)msg+="\n\nPERHATIAN stok kurang: "+short.join(", ")+".";
   const nc=Object.keys(need).filter(pid=>!pcost(pid)).map(pid=>D.products[pid].name);
   if(nc.length)msg+="\n\nHarga modal belum diisi: "+nc.join(", ")+" (laba dihitung tanpa modal).";
+  const shortW=Object.entries(needW).flatMap(([pid,m])=>{const p=D.products[pid];return p?Object.entries(m).filter(([w,n])=>Object.hasOwn(p.vstock||{},w)&&p.vstock[w]<n).map(([w])=>p.name+" "+w):[]});
+  if(shortW.length)msg+="\n\nPERHATIAN stok warna kurang: "+shortW.join(", ")+".";
   if(!confirm(msg))return;
   const b=writeBatch(db);
+  for(const [pid,m] of Object.entries(needW))for(const [w,n] of Object.entries(m))if(Object.hasOwn((D.products[pid]||{}).vstock||{},w)){(movesW[pid]=movesW[pid]||{})[w]=n;b.update(doc(db,"products",pid),new FieldPath("vstock",w),increment(-n))}
   for(const [pid,n] of Object.entries(need))if(tracked(D.products[pid])){moves[pid]=n;b.update(doc(db,"products",pid),{stock:increment(-n)})}
   const now=Date.now();
-  b.update(doc(db,"orders",id),{status:"terjual",confirmed:true,confirmedAt:now,items,cogs,profit:(+o.total||0)-cogs,stockMoves:moves});
+  b.update(doc(db,"orders",id),{status:"terjual",confirmed:true,confirmedAt:now,items,cogs,profit:(+o.total||0)-cogs,stockMoves:moves,colorMoves:movesW});
   b.set(doc(db,"ledger","order_"+id),{type:"in",cat:"penjualan",label:"Pesanan online",amount:+o.total||0,cogs,date:now,note:"Pesanan "+(o.name||""),orderId:id,ts:now});
   try{await b.commit();toast("Pesanan terkonfirmasi terjual")}catch(e){toast("Gagal: "+e.code)}
 },
@@ -2418,7 +2431,8 @@ async ucfm(id){
   if(!confirm("Batalkan konfirmasi? Stok dikembalikan dan catatan penjualan dihapus."))return;
   const b=writeBatch(db);
   for(const [pid,n] of Object.entries(o.stockMoves||{}))if(D.products[pid])b.update(doc(db,"products",pid),{stock:increment(+n)});
-  b.update(doc(db,"orders",id),{status:"baru",confirmed:false,confirmedAt:null,cogs:0,profit:0,stockMoves:{}});
+  for(const [pid,m] of Object.entries(o.colorMoves||{}))if(D.products[pid])for(const [w,n] of Object.entries(m))b.update(doc(db,"products",pid),new FieldPath("vstock",w),increment(+n));
+  b.update(doc(db,"orders",id),{status:"baru",confirmed:false,confirmedAt:null,cogs:0,profit:0,stockMoves:{},colorMoves:{}});
   b.delete(doc(db,"ledger","order_"+id));
   try{await b.commit();toast("Konfirmasi dibatalkan")}catch(e){toast("Gagal: "+e.code)}
 },
@@ -2558,8 +2572,8 @@ document.addEventListener("submit",async e=>{
   if(f.id==="fm"){
     const t=adm.tab,o={};let costVal=0;
     for(const [k,,ty] of S[t].f){
-      if(ty==="tiers"){o[k]=[...f.querySelectorAll('[data-list="tiers"] .rw')].map((r,i)=>({name:r.querySelector('[data-f="name"]').value.trim()||"Paket "+(i+1),qty:Math.round(+r.querySelector('[data-f="qty"]').value)||0,price:Math.round(+r.querySelector('[data-f="price"]').value)||0})).filter(x=>x.qty>0&&x.price>0);continue}
-      if(ty==="variants"){o[k]=[...f.querySelectorAll('[data-list="variants"] .rw')].map(r=>({name:r.querySelector('[data-f="name"]').value.trim(),img:r.querySelector('[data-f="img"]').value.trim()})).filter(x=>x.name);continue}
+      if(ty==="tiers"){o[k]=[...f.querySelectorAll('[data-list="tiers"] .rw')].map((r,i)=>({name:r.querySelector('[data-f="name"]').value.trim()||"Paket "+(i+1),qty:Math.round(+r.querySelector('[data-f="qty"]').value)||0,price:Math.round(+r.querySelector('[data-f="price"]').value)||0,all:r.querySelector('[data-f="all"]').checked,lintas:r.querySelector('[data-f="lintas"]').checked,min:Math.round(+r.querySelector('[data-f="min"]').value)||0,prods:[...r.querySelectorAll('[data-f="pp"]:checked')].map(e=>e.value)})).filter(x=>x.qty>0&&x.price>0);continue}
+      if(ty==="variants"){o.vstock=Object.fromEntries([...f.querySelectorAll('[data-list="variants"] .rw')].map(r=>[r.querySelector('[data-f="name"]').value.trim(),r.querySelector('[data-f="stock"]').value]).filter(x=>x[0]&&x[1]!=="").map(x=>[x[0],Math.max(0,Math.round(+x[1])||0)]));o[k]=[...f.querySelectorAll('[data-list="variants"] .rw')].map(r=>({name:r.querySelector('[data-f="name"]').value.trim(),img:r.querySelector('[data-f="img"]').value.trim()})).filter(x=>x.name);continue}
       if(ty==="best"){o[k]=[...f.querySelectorAll('[data-list="best"] .rw')].map(r=>{const g=n=>r.querySelector(`[data-f="${n}"]`).value.trim();return {t:g("t"),d:g("d"),tag:g("tag"),img:g("img")}}).filter(x=>x.t||x.img);continue}
       if(ty==="why"){o[k]=[...f.querySelectorAll('[data-list="why"] .rw')].map(r=>{const g=n=>r.querySelector(`[data-f="${n}"]`).value.trim();return {t:g("t"),d:g("d"),img:g("img")}}).filter(x=>x.t||x.d||x.img);continue}
       if(ty==="promo"){o[k]=[...f.querySelectorAll('[data-list="promo"] .rw')].map(r=>{const g=n=>r.querySelector(`[data-f="${n}"]`).value,type=g("type"),val=Math.max(0,Math.round(+g("val"))||0);return {min:Math.max(0,Math.round(+g("min"))||0),type,val:type==="pct"?Math.min(100,val):val}}).filter(x=>x.min>0&&x.val>0);continue}
@@ -2568,6 +2582,7 @@ document.addEventListener("submit",async e=>{
       if(ty==="numopt"){o[k]=el.value===""?null:Math.max(0,Math.round(+el.value));continue}
       o[k]=ty==="number"?+el.value:ty.startsWith("chk")?el.checked:ty.startsWith("multi")?[...el.selectedOptions].map(x=>x.value):el.value.trim();
     }
+    if(t==="products"&&(o.variants||[]).length&&o.variants.every(x=>Object.hasOwn(o.vstock,x.name)))o.stock=Object.values(o.vstock).reduce((a,n)=>a+n,0);
     try{
       const ref=t==="settings"?doc(db,"settings","main"):adm.edit?doc(db,t,adm.edit):doc(collection(db,t));
       const old=t==="products"&&o.stock!=null?+((adm.edit&&D.products[adm.edit])||{}).stock||0:null;
